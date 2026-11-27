@@ -1,3 +1,18 @@
+# Web and image handling
 Flask>=3.1,<4
 Pillow>=11,<14
 requests>=2.32,<3
+
+# LLaVA inference and evaluation
+# Install the PyTorch build for your platform before these packages for GPU inference.
+transformers==4.57.6
+accelerate>=1.2,<2
+safetensors>=0.5
+sentencepiece>=0.2
+protobuf>=5
+bitsandbytes>=0.45
+psutil>=5.9
+
+# Course report tooling
+reportlab>=4.4,<5
+pypdf>=6,<7

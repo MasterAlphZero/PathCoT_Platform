@@ -101,8 +101,9 @@ def summary(question_dict):
         "The additional information may assist you, but do not rely solely on it, as it may not always be effective.\n"
     )
     #  "The additional information may assist you. Do not rely solely on additional information, as the provided additional information may not always be effective.\n"
-    if 'options' in question_dict:
-        summary_prompt =  f"Please answer the following case:\n Question: {question_dict['question']}\n Options: {question_dict['options']}"
+    options = question_dict.get('options')
+    if options is not None:
+        summary_prompt = f"Please answer the following case:\n Question: {question_dict['question']}\n Options: {options}"
     else: 
         summary_prompt =  f"Please answer the following case:\n Question: {question_dict['question']}"
 
@@ -112,7 +113,7 @@ def summary(question_dict):
     if 'supplement' in question_dict:
         summary_prompt += f"\n Supplement: {question_dict['supplement']}"
     
-    if 'options' in question_dict:
+    if options is not None:
         summary_prompt = execution_prompt + summary_prompt + "\n Please directly answer with the option's letter from the given choices"
     elif 'q_type' in question_dict and question_dict['q_type'] == "yes/no":
         summary_prompt = execution_prompt + summary_prompt + '\n Answer with yse/no directly' #' yse/no?' 
@@ -131,8 +132,9 @@ from .PathCoT_prompt import CHECKER_PROMPT
 def get_checker_prompt(question_dict): 
 
     #  "The additional information may assist you. Do not rely solely on additional information, as the provided additional information may not always be effective.\n"
-    if 'options' in question_dict:
-        summary_prompt =  f"Here are the question:\n Question: {question_dict['question']}\n Options: {question_dict['options']}"
+    options = question_dict.get('options')
+    if options is not None:
+        summary_prompt = f"Here are the question:\n Question: {question_dict['question']}\n Options: {options}"
     else: 
         summary_prompt =  f"Here are the question:\n Question: {question_dict['question']}"
     

@@ -8,10 +8,17 @@
 
 ## Demo
 
-在仓库根目录配置一次 Python 环境。Windows 环境示例：
+在仓库根目录创建 Conda 环境。
 
 ```powershell
 conda create -n yrc_LLM python=3.11 -y
+```
+
+使用 NVIDIA GPU 运行真实推理时，先在该环境中安装适配驱动的 CUDA 版 PyTorch。[PyTorch 安装说明](https://pytorch.org/get-started/locally/)
+
+安装项目依赖。
+
+```powershell
 conda run -n yrc_LLM python -m pip install -r requirements.txt
 ```
 
@@ -25,10 +32,9 @@ conda run -n yrc_LLM --no-capture-output python app_server.py
 
 ## 真实推理
 
-安装与 NVIDIA 驱动匹配的 [CUDA 版 PyTorch](https://pytorch.org/get-started/locally/)，然后安装模型依赖并下载权重：
+完成环境配置后，下载模型权重。
 
 ```powershell
-conda run -n yrc_LLM python -m pip install -r requirements-model.txt
 conda run -n yrc_LLM hf download llava-hf/llava-1.5-7b-hf --local-dir models/llava-1.5-7b-hf
 ```
 
@@ -69,7 +75,7 @@ conda run -n yrc_LLM --no-capture-output python -m scripts.evaluate_pathmmu data
 - examples/ · 可公开的模拟组织图和示例问题
 - data/ · PathMMU 数据获取与补图指南
 - method/、visual_engine/、utils/ · 原始 PathCoT 方法、视觉引擎与工具
-- main.py、test.py、test_environment.py、PathCoT.py · 原始命令行入口、调试与实验代码
+- main.py · 原始命令行评测入口
 - serve/ · 旧版 LLaVA 服务源码，保留供查阅。[上游项目](https://github.com/haotian-liu/LLaVA) · [Apache 2.0 许可证](serve/LICENSE)
 
-网页和评测使用上面的运行命令。`serve/` 依赖上游 LLaVA 环境。`scripts/build_report.py` 使用本地报告源 `docs/report_content.json` 和所引用的图片，需安装 ReportLab 并在 Windows 环境运行。
+网页和评测使用上面的运行命令。`serve/` 依赖上游 LLaVA 环境。在 Windows 上运行 `scripts/build_report.py` 需要本地报告源 `docs/report_content.json` 及其引用的图片。

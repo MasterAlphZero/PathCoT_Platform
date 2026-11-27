@@ -10,3 +10,6 @@ __pycache__/
 /tmp/
 *.zip
 *.safetensors
+/test.py
+/test_environment.py
+/serve/test_message.py
