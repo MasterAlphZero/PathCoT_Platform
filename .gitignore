@@ -3,7 +3,8 @@ __pycache__/
 .venv/
 .env
 .env.*
-/data/
+/data/*
+!/data/DATASET.md
 /models/
 /output/
 /tmp/

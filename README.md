@@ -40,12 +40,11 @@ conda run -n yrc_LLM --no-capture-output python -m scripts.cached_model_server -
 
 模型就绪后，在 Demo 中切换到「LLaVA 真实推理」。关闭「思考模式」时直接问答，开启时按顺序返回描述、路由、专家观察、聚合与复核阶段的可检查输出。网页可导出本轮分析。项目使用公开的 LLaVA-1.5-7B 权重做零样本推理。[模型卡](https://huggingface.co/llava-hf/llava-1.5-7b-hf)
 
-## 数据与评估
+## 数据准备与评估
 
-评估使用 PathMMU 官方 Tiny Test 和 Test 划分，包含 PubMed、EduContent、Atlas 和 PathCLS。通过官方发布和各数据源授权取得所需数据，把 data.json 与 images/ 放在 data/ 下。服务校验图像格式及像素数，修正 EXIF 方向并转换为 RGB。评测保留原题与原选项顺序，参考答案仅供离线评分。[PathMMU 数据与来源说明](https://huggingface.co/datasets/jamessyx/PathMMU)
+评估使用 PathMMU 的 Tiny Test 和 Test 划分。访问申请、Atlas 和 PathCLS 补图、数据目录及校验命令见 [数据获取指南](data/DATASET.md)。
 
 ```powershell
-conda run -n yrc_LLM python -m scripts.evaluate_pathmmu data --split test_tiny --check-only
 conda run -n yrc_LLM --no-capture-output python -m scripts.evaluate_pathmmu data --split test_tiny
 ```
 
@@ -66,5 +65,11 @@ conda run -n yrc_LLM --no-capture-output python -m scripts.evaluate_pathmmu data
 - frontend/ · 图像浏览器、对话与分析展示
 - app_server.py · Web 服务、图像校验和 SSE
 - backend/pipeline.py、method/PathCoT_prompt.py · 推理编排与提示
-- scripts/ · LLaVA 服务、缓存、评测和断点恢复
+- scripts/ · LLaVA 服务、缓存、评测、断点恢复和报告生成
 - examples/ · 可公开的模拟组织图和示例问题
+- data/ · PathMMU 数据获取与补图指南
+- method/、visual_engine/、utils/ · 原始 PathCoT 方法、视觉引擎与工具
+- main.py、test.py、test_environment.py、PathCoT.py · 原始命令行入口、调试与实验代码
+- serve/ · 旧版 LLaVA 服务源码，保留供查阅。[上游项目](https://github.com/haotian-liu/LLaVA) · [Apache 2.0 许可证](serve/LICENSE)
+
+网页和评测使用上面的运行命令。`serve/` 依赖上游 LLaVA 环境。`scripts/build_report.py` 使用本地报告源 `docs/report_content.json` 和所引用的图片，需安装 ReportLab 并在 Windows 环境运行。
