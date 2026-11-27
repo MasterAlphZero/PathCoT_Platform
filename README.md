@@ -6,8 +6,6 @@
 
 ![基于共享 LLaVA 权重的 PathCoT 推理架构](docs/figures/pathcot-architecture-v2.png)
 
-架构图根据 PathCoT 原论文的图 1 重绘。系统按问题路由细胞、组织、器官和标志物角色，再汇总观察。直接回答由原图和问题独立生成，复核阶段结合原图比较两路候选。四种角色共享一套模型权重。[PathCoT 论文](https://arxiv.org/abs/2507.01029)
-
 ## Demo
 
 在仓库根目录配置一次 Python 环境。Windows 环境示例：
@@ -70,5 +68,3 @@ conda run -n yrc_LLM --no-capture-output python -m scripts.evaluate_pathmmu data
 - backend/pipeline.py、method/PathCoT_prompt.py · 推理编排与提示
 - scripts/ · LLaVA 服务、缓存、评测和断点恢复
 - examples/ · 可公开的模拟组织图和示例问题
-
-本系统用于课程演示和研究评估。
