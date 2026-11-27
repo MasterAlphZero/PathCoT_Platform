@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="PathCoT 病理视觉语言研究工作台" />
+    <title>PathCoT · 病理视觉语言工作台</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/assets/styles.css" />
+    <script src="/assets/app.js" defer></script>
+  </head>
+  <body>
+    <aside class="sidebar">
+      <a class="brand" href="#workspace"
+        ><span class="brand-mark">✚</span
+        ><span>病理AI平台<small>PathCoT · 智能分析辅助系统</small></span></a
+      >
+      <div class="doctor-card">
+        <div class="doctor-avatar">研</div>
+        <div><strong>研究工作空间</strong><small>本地使用 · 课程演示</small></div>
+      </div>
+      <div class="project-label">导航菜单 <span>2026</span></div>
+      <nav aria-label="主导航">
+        <button data-view="workspace" class="nav-item active"><span>▧</span>主页</button
+        ><button data-view="examples" class="nav-item"><span>▦</span>示例图像库 <i>1</i></button
+        ><button data-view="history" class="nav-item"><span>◷</span>分析记录</button
+        ><button data-view="method" class="nav-item"><span>⌘</span>方法与实验</button>
+      </nav>
+      <div class="side-note">
+        <span class="eyebrow">VISION + LANGUAGE</span>
+        <h3>让图像证据<br />连接专业问答。</h3>
+        <p>图像描述、任务规划、专家证据与答案复核，组成可检查的分析流程。</p>
+        <hr />
+        <small>基于 LLaVA 的 PathCoT</small>
+      </div>
+      <button data-view="settings" class="nav-item settings-link">
+        <span>⚙</span>模型与运行状态
+      </button>
+      <div class="side-footer">
+        <span class="avatar">研</span>
+        <div>本地研究工作台<small>Multimodal · 课程项目</small></div>
+        <small>v2.0</small>
+      </div>
+    </aside>
+    <div class="app-shell">
+      <header class="topbar">
+        <div><span class="breadcrumb">PathCoT /</span> <span id="viewName">主页</span></div>
+        <div class="top-actions">
+          <span>本地运行</span><button id="healthBadge" class="status-pill">检查模型状态中</button>
+        </div>
+      </header>
+      <main>
+        <section id="view-workspace" class="view">
+          <div class="page-heading">
+            <div>
+              <div class="eyebrow">PATHCOT / MULTIMODAL ASSISTANT</div>
+              <h1>病理图像智能分析</h1>
+              <p>观察图像、交流问题，与 PathCoT 一起梳理病理证据。</p>
+            </div>
+            <button id="newSession" class="button secondary">＋ 新建分析</button>
+          </div>
+          <div class="mode-banner">
+            <div>
+              <span class="mode-icon">◇</span>
+              <div>
+                <strong id="modeTitle">演示模式</strong
+                ><span id="modeDescription">体验上传、选区与分析流程。此模式不产生模型诊断。</span>
+              </div>
+            </div>
+            <label class="mode-picker"
+              >运行模式<select id="mode">
+                <option value="demo">演示模式</option>
+                <option value="model">LLaVA 真实推理</option>
+              </select></label
+            >
+          </div>
+          <div class="case-strip">
+            <div class="case-avatar">切片</div>
+            <div>
+              <strong id="caseTitle">未选择病理图像</strong>
+              <p>当前会话 <span id="caseCode">新建分析</span></p>
+            </div>
+            <div class="case-detail"><span>分析方式</span><strong>图像 + 语言</strong></div>
+            <div class="case-detail"><span>视觉模型</span><strong>LLaVA-1.5-7B</strong></div>
+            <div class="case-detail"><span>推理框架</span><strong>PathCoT</strong></div>
+          </div>
+          <div class="workspace-grid">
+            <section class="panel image-panel">
+              <div class="panel-heading">
+                <h2>病理图片上传与分析</h2>
+                <label class="text-button upload-label"
+                  >＋ 上传图像<input
+                    id="fileInput"
+                    type="file"
+                    accept=".png,.jpg,.jpeg,.tif,.tiff,.webp"
+                    hidden
+                /></label>
+              </div>
+              <div
+                id="dropZone"
+                class="drop-zone"
+                tabindex="0"
+                role="button"
+                aria-label="上传病理图像"
+              >
+                <div class="upload-symbol">＋</div>
+                <h3>拖拽图像到此处或点击上传</h3>
+                <p>支持 TIFF / PNG / JPG / WebP</p>
+                <small>最大 16 MB · 4000 万像素</small
+                ><button id="loadExample" class="button secondary">使用示例图像</button>
+              </div>
+              <div id="viewer" class="viewer" hidden>
+                <div class="viewer-top">
+                  <span id="imageName"></span><span id="imageSize"></span>
+                </div>
+                <div id="canvasWrap" class="canvas-wrap">
+                  <canvas id="imageCanvas" aria-label="病理图像，使用框选工具拖动选择区域"></canvas>
+                </div>
+                <div class="viewer-tools">
+                  <div>
+                    <button id="zoomOut" class="tool" aria-label="缩小">− 缩小</button
+                    ><span id="zoomLabel">100%</span
+                    ><button id="zoomIn" class="tool" aria-label="放大">＋ 放大</button>
+                  </div>
+                  <button id="fitImage" class="tool">适应图像</button>
+                </div>
+              </div>
+              <div class="image-actions">
+                <button id="selectRegion" class="button secondary" aria-pressed="false">
+                  ▣ 选择区域</button
+                ><button id="clearRegion" class="button secondary">清除选区</button
+                ><button id="describeImage" class="button primary">分析图像</button>
+              </div>
+              <div class="image-meta"><span id="regionInfo">状态：等待上传图像</span></div>
+              <div class="image-hints">
+                <h3>你可以这样提问</h3>
+                <button data-question="请描述图像中可观察的细胞排列与组织结构。">
+                  这张切片的细胞排列有什么特点？</button
+                ><button data-question="图像中的细胞核有哪些可见形态特征？请说明证据不足的部分。">
+                  这些细胞的核质比情况如何？</button
+                ><button data-question="哪些结论无法仅根据这张图像确定？">
+                  哪些信息需要进一步检查确认？
+                </button>
+              </div>
+            </section>
+            <section class="panel chat-panel">
+              <div class="panel-heading">
+                <h2><span class="ai-mini">✧</span> 智能对话助手</h2>
+                <div>
+                  <span class="small-tag">LLaVA + PathCoT</span
+                  ><button id="clearChat" class="text-button">清空对话</button>
+                </div>
+              </div>
+              <div id="chatMessages" class="chat-messages" role="log" aria-live="polite">
+                <div id="chatWelcome" class="chat-welcome">
+                  <div class="chat-logo">✧</div>
+                  <h3>你好，我是你的病理分析助手</h3>
+                  <p>
+                    上传一张病理图像，告诉我你想了解什么。<br />开启思考模式，可查看分阶段的分析过程。
+                  </p>
+                  <div class="welcome-chips">
+                    <span>图像理解</span><span>区域分析</span><span>多轮对话</span>
+                  </div>
+                </div>
+              </div>
+              <div class="composer">
+                <textarea
+                  id="question"
+                  maxlength="4000"
+                  rows="3"
+                  aria-label="输入你的问题"
+                  placeholder="输入你的问题，与 AI 交流病理图像…"
+                ></textarea>
+                <div class="composer-toolbar">
+                  <div>
+                    <button id="thinkingToggle" class="thinking-toggle active" aria-pressed="true">
+                      ✧ 思考模式</button
+                    ><select id="variant" aria-label="思考流程">
+                      <option value="full">完整 PathCoT</option>
+                      <option value="no_checker">不使用复核</option>
+                      <option value="direct">直接回答</option>
+                    </select>
+                  </div>
+                  <button id="analyze" class="button primary">发送</button>
+                </div>
+                <div class="composer-note">
+                  <span id="thinkingHint">先展示分析过程，再给出回答</span
+                  ><span>Ctrl + Enter 发送</span>
+                </div>
+              </div>
+              <p class="research-note">内容由 AI 生成，仅供研究使用，请结合专业判断复核。</p>
+            </section>
+          </div>
+          <div class="workspace-footer">
+            <span><b>PathCoT</b> · Pathology Chain-of-Thought</span
+            ><span>原生 Web 前端 / 图像与语言协同</span>
+          </div>
+        </section>
+        <section id="view-examples" class="view" hidden>
+          <div class="page-heading">
+            <div>
+              <div class="eyebrow">SAMPLE LIBRARY</div>
+              <h1>示例图像库</h1>
+              <p>使用项目已有图像体验流程；参考文本与模型输出分别展示。</p>
+            </div>
+          </div>
+          <div id="examplesGrid" class="examples-grid"></div>
+        </section>
+        <section id="view-history" class="view" hidden>
+          <div class="page-heading">
+            <div>
+              <div class="eyebrow">ANALYSIS ARCHIVE</div>
+              <h1>分析记录</h1>
+              <p>记录保存在当前浏览器，仅保存问题和输出，不保存原始图像。</p>
+            </div>
+            <button id="clearHistory" class="button secondary">清空记录</button>
+          </div>
+          <div id="historyList"></div>
+        </section>
+        <section id="view-method" class="view" hidden>
+          <div class="page-heading">
+            <div>
+              <div class="eyebrow">METHOD & EVALUATION</div>
+              <h1>方法与实验</h1>
+              <p>把系统能力、实验设计和已完成验证清楚对应。</p>
+            </div>
+          </div>
+          <div class="panel method-panel">
+            <h2>PathCoT 分析流程</h2>
+            <div class="pipeline">
+              <div>图像 + 问题<small>RGB / 文本输入</small></div>
+              <div>图像描述<small>Caption</small></div>
+              <div>任务规划<small>Decision</small></div>
+              <div>专家证据<small>共享 LLaVA</small></div>
+              <div>聚合与复核<small>Summary / Checker</small></div>
+            </div>
+            <p>
+              四类专家是同一视觉语言模型的不同提示词角色：细胞、组织、器官、生物标志物。复核器比较聚合答案与直接回答，只提供一致性检查，不能保证正确性。
+            </p>
+            <h2>可复现实验配置</h2>
+            <table>
+              <thead>
+                <tr>
+                  <th>配置</th>
+                  <th>调用流程</th>
+                  <th>用途</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Direct VQA</td>
+                  <td>图像与问题 → 回答</td>
+                  <td>基础模型基线</td>
+                </tr>
+                <tr>
+                  <td>PathCoT w/o Checker</td>
+                  <td>描述 → 规划 → 专家 → 聚合</td>
+                  <td>评估分解与聚合</td>
+                </tr>
+                <tr>
+                  <td>Full PathCoT</td>
+                  <td>上面流程 + 直接回答 + 复核</td>
+                  <td>评估复核模块</td>
+                </tr>
+              </tbody>
+            </table>
+            <h2>2026 课程要求对照</h2>
+            <p>
+              前端
+              Demo、图像上传、区域裁剪、流程展示与记录导出已实现。正式报告仍需补入实际的指令微调记录、固定测试集评估与消融结果；当前不展示未经运行的准确率。高清查看不等于高清模型编码，LLaVA-1.5
+              仍会按模型处理器缩放图像。
+            </p>
+            <a
+              class="text-button"
+              href="https://github.com/CAI-testbooks/LLM-Course/blob/main/LLM-Course-Assignments-2026/02-Multimodal/README.md"
+              target="_blank"
+              rel="noreferrer"
+              >查看课程原始要求</a
+            >
+          </div>
+        </section>
+        <section id="view-settings" class="view" hidden>
+          <div class="page-heading">
+            <div>
+              <div class="eyebrow">MODEL CONNECTION</div>
+              <h1>模型与运行状态</h1>
+              <p>Web 服务与模型服务分开运行，模型只加载一次。</p>
+            </div>
+            <button id="refreshHealth" class="button secondary">刷新状态</button>
+          </div>
+          <div class="panel method-panel">
+            <dl id="modelDetails"></dl>
+            <h2>本机启动</h2>
+            <p>在项目根目录分别打开两个 PowerShell 终端。</p>
+            <p>终端一运行 LLaVA 模型服务。</p>
+            <pre><code>conda run -n yrc_LLM --no-capture-output python scripts/model_server.py --model models/llava-1.5-7b-hf --quantization 4bit</code></pre>
+            <p>终端二运行 Web 服务。</p>
+            <pre><code>conda run -n yrc_LLM --no-capture-output python app_server.py</code></pre>
+            <p>
+              模型地址为 <code>http://127.0.0.1:8001</code>。模型就绪后，在工作台选择「LLaVA
+              真实推理」。
+            </p>
+          </div>
+        </section>
+      </main>
+    </div>
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  </body>
+</html>
