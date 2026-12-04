@@ -16,7 +16,7 @@ conda run -n yrc_LLM python -m pip install -r requirements.txt
 conda run -n yrc_LLM --no-capture-output python app_server.py
 ```
 
-打开 [本地工作台](http://127.0.0.1:5000/)，可加载 PathOPEN 淋巴结 H&E 原图和数据集问题，或上传自己的 PNG、JPEG、TIFF、WebP 图像。可以缩放和框选原图区域，开启思考模式查看分阶段输出，关闭时直接问答。分析可导出为 JSON 或可打印 HTML；最多保留 30 条浏览器记录。录像使用真实 VQA 样本展示界面操作，演示模式不调用模型。样本与中文译文的署名见 [PathOPEN 示例来源](examples/VQA0/SOURCE.md)。
+启动后，在浏览器地址栏输入 `http://127.0.0.1:5000/`，可加载 PathOPEN 淋巴结 H&E 原图和数据集问题，或上传自己的 PNG、JPEG、TIFF、WebP 图像。可以缩放和框选原图区域，开启思考模式查看分阶段输出，关闭时直接问答。分析可导出为 JSON 或可打印 HTML；最多保留 30 条浏览器记录。录像使用真实 VQA 样本展示界面操作，演示模式不调用模型。样本与中文译文的署名见 [PathOPEN 示例来源](examples/VQA0/SOURCE.md)。
 
 ## 本地真实推理
 
