@@ -12,6 +12,8 @@ sentencepiece>=0.2
 protobuf>=5
 bitsandbytes>=0.45
 psutil>=5.9
+pandas>=2,<4
+tqdm>=4.66,<5
 
 # Course report tooling
 reportlab>=4.4,<5

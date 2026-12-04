@@ -661,6 +661,8 @@ async function useExample(s) {
 async function loadExamples() {
   try {
     state.examples = (await api('/api/examples')).examples;
+    $('exampleCount').textContent = state.examples.length;
+    $('exampleCount').hidden = state.examples.length === 0;
     const grid = $('examplesGrid');
     grid.replaceChildren();
     state.examples.forEach((s) => {

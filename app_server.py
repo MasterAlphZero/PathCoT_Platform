@@ -20,7 +20,12 @@ app = Flask(__name__, static_folder=str(ROOT / 'frontend'), static_url_path='/as
 app.config['MAX_CONTENT_LENGTH'] = 24 * 1024 * 1024
 pipeline = Pipeline()
 EXAMPLES = [
-    {'id': 'VQA1', 'title': '模拟组织图像', 'file': 'synthetic-tissue.png'},
+    {'id': 'VQA0', 'title': 'PathOPEN · 淋巴结 H&E（200×）',
+     'file': 'img_pathopen_2_01_orig.jpg',
+     'reference_source': 'PathOPEN · case 2 · CC BY 4.0（界面问题与参考答案为中文译文）'},
+    {'id': 'VQA1', 'title': '细胞排列模式', 'file': '20250328110124.png'},
+    {'id': 'VQA2', 'title': '细胞核与核质比', 'file': '20250401211520.png'},
+    {'id': 'VQA3', 'title': '局部区域探索', 'file': '20250401212737.png'},
 ]
 
 
@@ -80,19 +85,21 @@ def examples():
     rows = []
     for sample in EXAMPLES:
         directory = ROOT / 'examples' / sample['id']
+        if not (directory / sample['file']).is_file():
+            continue
         number = sample['id'][-1]
         question = (directory / f'question{number}.txt').read_text(encoding='utf-8').strip()
         reference = directory / f'answer{number}.txt'
         rows.append({**sample, 'url': f"/api/examples/{sample['id']}/image", 'question': question,
                      'reference': reference.read_text(encoding='utf-8').strip() if reference.exists() else None,
-                     'reference_source': '本地已有参考文本，未经独立专家复核；不是模型预测'})
+                     'reference_source': sample.get('reference_source', '本地已有参考文本，未经独立专家复核；不是模型预测')})
     return jsonify(success=True, examples=rows)
 
 
 @app.get('/api/examples/<sample_id>/image')
 def example_image(sample_id):
     sample = next((s for s in EXAMPLES if s['id'] == sample_id), None)
-    if not sample:
+    if not sample or not (ROOT / 'examples' / sample['id'] / sample['file']).is_file():
         return jsonify(success=False, error='示例不存在。'), 404
     return send_from_directory(ROOT / 'examples' / sample_id, sample['file'])
 

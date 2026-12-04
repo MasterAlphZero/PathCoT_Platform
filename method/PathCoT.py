@@ -90,6 +90,12 @@ def split_task(decision):
 
     return filter_mathches
 
+def prepare_expert_prompt(expert_name, expert_content):
+    expert_prompt = f'You are a/an {expert_name} expert. Your task: {expert_content}. You should provide the specialized knowledge and insights based on the given image\nAs a specialist, you must identify and confirm only the specific, observable features present in the image, without any speculation.\nAvoid generalizations or assumptions.'
+    cur_prompt = f'You should provide the specialized knowledge and insights based on the given image. Every description must be derived solely from what is visibly present in the image, without relying on external knowledge or common sense. Ensure precision and objectivity in your observations.'
+    return cur_prompt, expert_prompt
+
+
 from .PathCoT_prompt import EXECUTION_PROMPT
 def summary(question_dict): 
 
@@ -224,9 +230,7 @@ class PathCoT(BaseMethod):
                 expert_contents = split_task(decision) 
                 expert_responses = {}
                 for expert_name, expert_content in expert_contents.items():
-                    expert_prompt = f'You are a/an {expert_name} expert. Your task: {expert_content}. You should provide the specialized knowledge and insights based on the given image\nAs a specialist, you must identify and confirm only the specific, observable features present in the image, without any speculation.\nAvoid generalizations or assumptions.'
-                    # input_prompt = f'Provide the specialized knowledge and insights required to answer the question based on the given image and the following prompt: {expert_prompt}' 
-                    cur_prompt = f'You should provide the specialized knowledge and insights based on the given image. Every description must be derived solely from what is visibly present in the image, without relying on external knowledge or common sense. Ensure precision and objectivity in your observations.' 
+                    cur_prompt, expert_prompt = prepare_expert_prompt(expert_name, expert_content)
 
                     expert_responses[expert_name] = self.v_engine.get_response(cur_prompt, img, img_path, expert_prompt)
                     # llava_med_responses[expert_name] = self.expert_engine.get_response(cur_prompt, img, img_path, expert_prompt) 

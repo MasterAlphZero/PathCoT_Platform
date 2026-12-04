@@ -1,81 +1,129 @@
 # 基于PathCoT的病理视觉推理系统
 
-《大模型原理与技术》2026 年课程综合作业 · 02-Multimodal
+本地运行的 HTML / CSS / JavaScript 前端、Flask API 与独立 LLaVA 模型服务。界面参照原 Gradio 平台的蓝白风格，左侧上传与浏览病理图像，右侧进行多轮对话。
 
-系统输入单张病理图像和文本问题，使用 LLaVA-1.5-7B 实现直接视觉问答与 PathCoT 分阶段推理。网页提供图像浏览、区域裁剪、多轮对话，以及分析阶段和最终回答的流式展示。
-
-![基于共享 LLaVA 权重的 PathCoT 推理架构](docs/figures/pathcot-architecture-v2.png)
+![PathCoT 推理架构](docs/figures/pathcot-architecture-v2.png)
 
 ## Demo
 
-在仓库根目录创建 Conda 环境。
+[观看操作演示（WebM）](docs/demo/pathcot-demo.webm) · [界面截图](docs/demo/pathcot-demo-screen.png)
+
+在仓库根目录执行以下命令。已有 `yrc_LLM` 时跳过创建环境；仅体验演示模式无需 CUDA 或模型权重。
 
 ```powershell
 conda create -n yrc_LLM python=3.11 -y
-```
-
-使用 NVIDIA GPU 运行真实推理时，先在该环境中安装适配驱动的 CUDA 版 PyTorch。[PyTorch 安装说明](https://pytorch.org/get-started/locally/)
-
-安装项目依赖。
-
-```powershell
 conda run -n yrc_LLM python -m pip install -r requirements.txt
-```
-
-此后每次用这一条命令启动网页 Demo：
-
-```powershell
 conda run -n yrc_LLM --no-capture-output python app_server.py
 ```
 
-打开 [本地 Demo](http://127.0.0.1:5000/)，选择「演示模式」，加载示例或上传自己的图片，输入问题后点击「发送」。内置样本是模拟组织图，可用于检查上传、缩放、区域选择和分阶段对话。演示模式使用固定流程提示，真实推理需要另启模型服务。
+打开 [本地工作台](http://127.0.0.1:5000/)，可加载 PathOPEN 淋巴结 H&E 原图和数据集问题，或上传自己的 PNG、JPEG、TIFF、WebP 图像。可以缩放和框选原图区域，开启思考模式查看分阶段输出，关闭时直接问答。分析可导出为 JSON 或可打印 HTML；最多保留 30 条浏览器记录。录像使用真实 VQA 样本展示界面操作，演示模式不调用模型。样本与中文译文的署名见 [PathOPEN 示例来源](examples/VQA0/SOURCE.md)。
 
-## 真实推理
+## 本地真实推理
 
-完成环境配置后，下载模型权重。
-
-```powershell
-conda run -n yrc_LLM hf download llava-hf/llava-1.5-7b-hf --local-dir models/llava-1.5-7b-hf
-```
-
-在单独终端启动模型服务：
+先为 `yrc_LLM` 安装适配本机 CUDA 驱动的 PyTorch，再下载 [LLaVA-1.5-7B](https://huggingface.co/llava-hf/llava-1.5-7b-hf) 权重。以下为实测权重版本；`revision.txt` 供 FP16 实验记录版本。
 
 ```powershell
+conda run -n yrc_LLM hf download llava-hf/llava-1.5-7b-hf --revision b234b804b114d9e37bb655e11cbbb5f5e971b7a9 --local-dir models/llava-1.5-7b-hf
+Set-Content models/llava-1.5-7b-hf/revision.txt b234b804b114d9e37bb655e11cbbb5f5e971b7a9 -Encoding ascii
 conda run -n yrc_LLM --no-capture-output python -m scripts.cached_model_server --model models/llava-1.5-7b-hf --quantization 4bit
 ```
 
-模型就绪后，在 Demo 中切换到「LLaVA 真实推理」。关闭「思考模式」时直接问答，开启时按顺序返回描述、路由、专家观察、聚合与复核阶段的可检查输出。网页可导出本轮分析。项目使用公开的 LLaVA-1.5-7B 权重做零样本推理。[模型卡](https://huggingface.co/llava-hf/llava-1.5-7b-hf)
+等模型服务的 `http://127.0.0.1:8001/health` 返回 `ready: true`，在另一个终端执行 Web 启动命令，选择「LLaVA 真实推理」。每个阶段返回一段可查看的观察或答案摘要。切换图像、选区或推理流程后，后续请求使用新的对话上下文。
 
-## 数据准备与评估
+## 数据准备
 
-评估使用 PathMMU 的 Tiny Test 和 Test 划分。访问申请、Atlas 和 PathCLS 补图、数据目录及校验命令见 [数据获取指南](data/DATASET.md)。
+PathMMU 的访问申请、Atlas 和 PathCLS 补图、文件结构及校验命令见 [数据获取指南](data/DATASET.md)。
+
+## PathMMU 命令行评估
+
+Tiny Test（921 题）和 Test（6,901 题）只需要 LLaVA 模型进程和评估命令。运行实验无需启动网页。使用 `--check-only` 核对数据时连模型进程也不需要。
 
 ```powershell
-conda run -n yrc_LLM --no-capture-output python -m scripts.evaluate_pathmmu data --split test_tiny
+conda run -n yrc_LLM python -m scripts.evaluate_pathmmu data --split test_tiny --check-only
+conda run -n yrc_LLM python -m scripts.evaluate_pathmmu data --split test --check-only
 ```
 
-准备好完整 Test 图像后，将 test_tiny 改为 test。评估器在同一设置下比较直接候选与完整 PathCoT，计算四选一准确率并逐题写入 output/pathmmu/。同一运行配置下，重复执行评估命令可从已有记录续跑。Windows 上也可直接运行 python -m scripts.pathmmu_supervisor，由它管理 Tiny Test 所用进程。对比与消融结果在课程报告中呈现。
+在一个终端启动缓存模型进程：
 
-## 实现与优化
+```powershell
+conda run -n yrc_LLM --no-capture-output python -m scripts.cached_model_server --model models/llava-1.5-7b-hf --quantization 4bit --port 18001
+```
 
-| 内容 | 实现 |
-| --- | --- |
-| 图像输入 | 支持单张 PNG、JPEG、TIFF、WebP。原始分辨率用于浏览和区域裁剪，模型对全图或所选区域进行标准尺寸预处理。 |
-| 推理流程 | 支持直接问答、专家证据聚合和双候选复核。专家路由兼容器官角色的命名，描述和专家观察阶段只读选择题题干。 |
-| 推理效率 | 使用 NF4 量化压低显存需求。同一图像在模型调用间复用视觉特征和预处理结果。 |
-| 部署 | 原生 HTML、CSS 和 JavaScript 前端，Flask 接口通过 SSE 回传分析摘要与结果，模型在独立本地进程运行。 |
-| 当前范围 | 课程原型聚焦单张病理图像。多图、视频帧采样、投影层更新及 LoRA 微调留待后续工作。 |
+看到 `ready: true` 后，在另一个终端运行评估。示例使用两组相同的 64 token 答案生成上限，按题保存结果。
 
-## 代码目录
+```powershell
+conda run -n yrc_LLM --no-capture-output python -u -m scripts.evaluate_pathmmu data --split test_tiny --fast --output output/pathmmu/test_tiny
+conda run -n yrc_LLM --no-capture-output python -u -m scripts.evaluate_pathmmu data --split test --fast --output output/pathmmu/test
+```
 
-- frontend/ · 图像浏览器、对话与分析展示
-- app_server.py · Web 服务、图像校验和 SSE
-- backend/pipeline.py、method/PathCoT_prompt.py · 推理编排与提示
-- scripts/ · LLaVA 服务、缓存、评测、断点恢复和报告生成
-- examples/ · 可公开的模拟组织图和示例问题
-- data/ · PathMMU 数据获取与补图指南
-- method/、visual_engine/、utils/ · 原始 PathCoT 方法、视觉引擎与工具
-- main.py · 原始命令行评测入口
-- serve/ · 旧版 LLaVA 服务源码，保留供查阅。[上游项目](https://github.com/haotian-liu/LLaVA) · [Apache 2.0 许可证](serve/LICENSE)
+`--subset` 可指定完整子集。中断后使用同一条命令和输出目录续跑；`protocol.json` 会核对数据、样本、代码和模型设置。`predictions.jsonl` 逐题保存，`summary.json` 给出配对准确率差、双侧精确 McNemar 检验，以及按图像分组的配对检验。使用默认 `--review candidate` 时，评估的是原有 PathCoT 复核。两个实验可以顺序运行，避免同时争用显卡。
 
-网页和评测使用上面的运行命令。`serve/` 依赖上游 LLaVA 环境。在 Windows 上运行 `scripts/build_report.py` 需要本地报告源 `docs/report_content.json` 及其引用的图片。
+两种实验复核都让专家先查看图像并给出备选，再由同一模型分别对两个候选顺序评分。`--review verified` 要求两个顺序都支持备选；`--review order_mean` 将两个顺序的对数胜算差取平均，均值大于零时才覆盖可解析的原始直接答案。先在与测试图像分离的 `val` 开发样本中验证：
+
+```powershell
+conda run -n yrc_LLM --no-capture-output python -u -m scripts.evaluate_pathmmu data --split val --fast --review verified --output output/pathmmu/verified_val
+```
+
+开发集结果不能用于替代正式测试结果。测试启用换序平均规则时，可使用如下命令，输出目录与默认复核分开：
+
+```powershell
+conda run -n yrc_LLM --no-capture-output python -u -m scripts.evaluate_pathmmu data --split test_tiny --fast --review order_mean --output output/pathmmu/order_mean_test_tiny
+```
+
+完整 Test 使用 `--split test` 和 `output/pathmmu/order_mean_test`。两个划分都保持同一规则。已有评测进程时不要在同一个输出目录启动第二个进程。较早的参考病例与权重校准试验采用了另一批样本和不同的复核规则。
+
+### 完整专家流程复测
+
+`--review restored` 在直接回答之外执行面向问题的描述、角色规划、专家观察、证据汇总和答案复核。`--review restored_order_mean` 保留相同的专家流程，改用换序评分复核。运行 `--split val` 时同时记录两种复核和无复核的结果，供开发集选型。最终直接回答与专家汇总使用相同的答案生成上限。
+
+将模型进程的 `--quantization 4bit` 改为 `--quantization 8bit` 可复测更高精度的 LLaVA。给不同量化方式使用不同输出目录，例如八位量化验证：
+
+```powershell
+conda run -n yrc_LLM --no-capture-output python -u -m scripts.evaluate_pathmmu data --split val --fast --review restored --output output/pathmmu/restored_val_8bit
+```
+
+选定方案后，把 `--split val` 改成 `--split test_tiny`，并另设输出目录。Windows 上如需异常自动续跑，可以在模型端口空闲时调用 `python -m scripts.pathmmu_supervisor --split test_tiny --fast --review restored --quantization 8bit --output output/pathmmu/restored_test_tiny_8bit`；它只启动模型进程和评估进程。
+
+### 区分性证据重排
+
+这项命令行实验先让专家指出各选项可用哪些可见特征区分，再让模型对原图重新核实这些特征。最终按候选选项的得分差决定保留还是替换原始直接答案。评分分别使用原图、原图加专家证据，两组采用同样的选项换序。实验不使用参考病例或标准答案作为提示词。
+
+启动前面的 4 位缓存模型进程后运行：
+
+```powershell
+conda run -n yrc_LLM --no-capture-output python -u -m scripts.evaluate_evidence_rerank data --output output/pathmmu/evidence_rerank
+```
+
+`protocol.json` 在推理前固定 80 道验证题和 128 道独立 Test 抽样题。先在验证集选规则；专家证据设置只有同时超过原始直接回答和最佳无证据评分规则，才进入已固定的 Test 抽样。抽样结果不代表全量 Test 或 Tiny Test。进度保存于 `development.jsonl` 和 `test.jsonl`，中断后使用相同命令续跑。
+
+### 原提示词与未量化 FP16 复测
+
+这一入口直接加载本地 LLaVA-1.5-7B，并复用原始 PathCoT 的图像描述、专家规划、专家任务、证据汇总、直接回答和复核提示词。各阶段均使用贪心解码，最多生成 1,000 token；输入保留原始题干、选项和完整图像，由 LLaVA 处理器执行正常的图像预处理。直接回答调用与原始代码一致，仅传入题干；因此不要把这条直接回答对照与其它实验中显式传入选项的基线混用。
+
+沿用前面的本地权重，并下载 `a272c74` 版处理器文件。该实验不需要启动网页或独立模型服务。
+
+```powershell
+conda run -n yrc_LLM hf download llava-hf/llava-1.5-7b-hf --revision a272c74 --include "*config.json" "*tokens*.json" "tokenizer.json" "tokenizer.model" "chat_template.json" --local-dir models/llava-original-processor-a272c74
+Set-Content models/llava-original-processor-a272c74/revision.txt a272c74b2481d8aff3aa6fc2c4bf891fe57334fb -Encoding ascii
+```
+
+执行评测：
+
+```powershell
+conda run -n yrc_LLM --no-capture-output python -u -m scripts.evaluate_original_pathmmu data --split test_tiny --gpu-memory 10GiB --output output/pathmmu/original_fp16_tiny
+```
+
+RTX 3060 的 12 GB 显存放不下全部 FP16 权重，`--gpu-memory 10GiB` 将部分 FP16 权重放在系统内存，运行时调入显卡。有足够显存时可用 `--gpu-memory all` 全部放在显卡上，并使用新的输出目录。实验逐题写入断点，重复相同命令即可续跑。正式 Test 用 `--split test` 和另一个输出目录。
+
+## 课程报告与代码结构
+
+[课程报告 Markdown 版](docs/PathCoT-课程报告.md) · [课程 PR #100（含 PDF）](https://github.com/CAI-testbooks/LLM-Course/pull/100)
+
+- `frontend/`：原生页面、Canvas 图像浏览与对话。
+- `app_server.py`：本地 Web 服务、图像校验与 SSE 接口。
+- `backend/`：PathCoT 编排、模型服务调用和实验性复核。
+- `method/`、`visual_engine/`：原方法提示词和视觉引擎。
+- `scripts/`：模型服务、视觉缓存、命令行评估和断点恢复。
+- `examples/`、`docs/demo/`：PathOPEN 真实示例和界面演示。
+
+项目使用公开权重进行零样本推理。专家角色共享同一模型，不是分别训练的专家。当前实现聚焦单张图像；多图、视频及模型微调未纳入本次实验。

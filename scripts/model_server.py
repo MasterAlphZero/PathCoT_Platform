@@ -4,6 +4,7 @@ import base64
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
 import json
+from string import ascii_uppercase
 import sys
 import threading
 import traceback
@@ -54,14 +55,31 @@ class Worker:
         question, system = data.get('question', ''), data.get('system', '')
         if not isinstance(question, str) or not isinstance(system, str) or len(question) + len(system) > 50000:
             raise ValueError('Invalid prompt')
+        max_tokens = data.get('max_tokens', self.args.max_tokens)
+        if type(max_tokens) is not int or not 1 <= max_tokens <= self.args.max_tokens:
+            raise ValueError('max_tokens must be an integer between 1 and the worker limit.')
         # The published LLaVA-1.5 checkpoint uses the Vicuna chat format.
         prompt = f'{system}\nUSER: <image>\n{question}\nASSISTANT:'
         inputs = self.processor(images=image, text=prompt, return_tensors='pt')
         inputs = inputs.to(self.model.device, dtype=self.model.dtype)
+        labels = data.get('choice_labels')
         with self.torch.inference_mode():
-            output = self.model.generate(**inputs, max_new_tokens=self.args.max_tokens, do_sample=False)
+            if labels is not None:
+                return self.choice_log_probs(inputs, labels)
+            output = self.model.generate(**inputs, max_new_tokens=max_tokens, do_sample=False)
         generated = output[0][inputs['input_ids'].shape[-1]:]
         return self.processor.decode(generated, skip_special_tokens=True).strip()
+
+    def choice_log_probs(self, inputs, labels):
+        if not isinstance(labels, str) or not 2 <= len(labels) <= 26 or labels != ascii_uppercase[:len(labels)]:
+            raise ValueError('choice_labels must be consecutive uppercase letters beginning with A.')
+        tokenizer = self.processor.tokenizer
+        tokens = [tokenizer.encode(label, add_special_tokens=False) for label in labels]
+        if any(len(t) != 1 for t in tokens) or len({t[0] for t in tokens}) != len(labels):
+            raise ValueError('Choice labels must have unique single-token encodings.')
+        logits = self.model(**inputs, use_cache=False, logits_to_keep=1).logits[0, -1]
+        scores = logits[[t[0] for t in tokens]].float().log_softmax(dim=0).tolist()
+        return dict(zip(labels, scores))
 
 
 def main():
@@ -97,7 +115,7 @@ def main():
                 self.reply(404, {'error': 'Not found'})
                 return
             self.reply(200, {'ready': worker.ready, 'model': args.model, 'status': worker.status,
-                             'quantization': args.quantization})
+                             'quantization': args.quantization, 'max_tokens': args.max_tokens})
 
         def do_POST(self):
             if self.path != '/generate':
@@ -115,7 +133,8 @@ def main():
                     self.reply(413, {'error': 'Invalid request size'})
                     return
                 data = json.loads(self.rfile.read(length))
-                self.reply(200, {'text': worker.generate(data)})
+                result = worker.generate(data)
+                self.reply(200, {'choice_log_probs': result} if isinstance(result, dict) else {'text': result})
             except Exception:
                 traceback.print_exc()
                 self.reply(500, {'error': 'Inference failed; inspect the worker log.'})
