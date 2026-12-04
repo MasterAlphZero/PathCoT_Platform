@@ -16,7 +16,7 @@ conda run -n yrc_LLM python -m pip install -r requirements.txt
 conda run -n yrc_LLM --no-capture-output python app_server.py
 ```
 
-启动后，在浏览器地址栏输入 `http://127.0.0.1:5000/`，可加载 PathOPEN 淋巴结 H&E 原图和数据集问题，或上传自己的 PNG、JPEG、TIFF、WebP 图像。可以缩放和框选原图区域，开启思考模式查看分阶段输出，关闭时直接问答。分析可导出为 JSON 或可打印 HTML；最多保留 30 条浏览器记录。录像使用真实 VQA 样本展示界面操作，演示模式不调用模型。样本与中文译文的署名见 [PathOPEN 示例来源](examples/VQA0/SOURCE.md)。
+启动后，在浏览器地址栏输入 `http://127.0.0.1:5000/`，在本机准备获授权的 PathMMU 数据后，可加载对应切片和原始选择题，或上传自己的 PNG、JPEG、TIFF、WebP 图像。可以缩放和框选原图区域，开启思考模式查看分阶段输出，关闭时直接问答。分析可导出为 JSON 或可打印 HTML；最多保留 30 条浏览器记录。录像记录了真实 LLaVA 推理：同一题直接回答选 A，换序复核选 D，与参考答案 D 一致。公开视频隐藏数据集题干和选项，只展示真实模型的作答结果。样本署名见 [PathMMU 示例来源](examples/VQA4/SOURCE.md)。
 
 ## 本地真实推理
 
@@ -29,6 +29,8 @@ conda run -n yrc_LLM --no-capture-output python -m scripts.cached_model_server -
 ```
 
 等模型服务的 `http://127.0.0.1:8001/health` 返回 `ready: true`，在另一个终端执行 Web 启动命令，选择「LLaVA 真实推理」。每个阶段返回一段可查看的观察或答案摘要。切换图像、选区或推理流程后，后续请求使用新的对话上下文。
+
+要复现实录中的两种推理方式，在启动 Web 的 PowerShell 里设定 `$env:PATHCOT_FAST_EVAL = '1'`，再运行 `conda run -n yrc_LLM --no-capture-output python app_server.py`。按数据获取指南准备本地数据，在示例库打开 PathMMU No.100；使用同一原图和原题，先关闭思考模式运行直接回答，再打开思考模式并选择「换序复核（选择题）」。此流程只使用当前题目，参考答案不传给模型。
 
 ## 数据准备
 
@@ -124,6 +126,6 @@ RTX 3060 的 12 GB 显存放不下全部 FP16 权重，`--gpu-memory 10GiB` 将�
 - `backend/`：PathCoT 编排、模型服务调用和实验性复核。
 - `method/`、`visual_engine/`：原方法提示词和视觉引擎。
 - `scripts/`：模型服务、视觉缓存、命令行评估和断点恢复。
-- `examples/`、`docs/demo/`：PathOPEN 真实示例和界面演示。
+- `examples/`、`docs/demo/`：PathMMU 与 PathOPEN 的真实示例、界面录像及截图。
 
 项目使用公开权重进行零样本推理。专家角色共享同一模型，不是分别训练的专家。当前实现聚焦单张图像；多图、视频及模型微调未纳入本次实验。

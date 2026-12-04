@@ -20,6 +20,9 @@ app = Flask(__name__, static_folder=str(ROOT / 'frontend'), static_url_path='/as
 app.config['MAX_CONTENT_LENGTH'] = 24 * 1024 * 1024
 pipeline = Pipeline()
 EXAMPLES = [
+    {'id': 'VQA4', 'title': 'PathMMU · PathCLS / Tiny Test 100',
+     'file': 'pathmmu-tiny-pathcls-100.jpg', 'pathmmu': True,
+     'reference_source': 'PathMMU 原题及参考答案 · 切片：Kriegsmann 等，SkinCancer（CC BY 4.0）'},
     {'id': 'VQA0', 'title': 'PathOPEN · 淋巴结 H&E（200×）',
      'file': 'img_pathopen_2_01_orig.jpg',
      'reference_source': 'PathOPEN · case 2 · CC BY 4.0（界面问题与参考答案为中文译文）'},
@@ -80,6 +83,17 @@ def health():
     return jsonify(success=True, **pipeline.status())
 
 
+def pathmmu_example():
+    path = ROOT / 'data' / 'data.json'
+    try:
+        row = json.loads(path.read_text(encoding='utf-8-sig'))['PathCLS']['test_tiny'][100]
+        if row['No'] != 100 or row['img'] != 'ea3dee411dd92b1f8b2269a072910f80af51a4f8d73632f71f58a1be0cbb9dd9.jpg':
+            return None
+        return '\n'.join((row['question'], *row['options'])), row['answer']
+    except (OSError, KeyError, IndexError, ValueError, TypeError):
+        return None
+
+
 @app.get('/api/examples')
 def examples():
     rows = []
@@ -87,11 +101,18 @@ def examples():
         directory = ROOT / 'examples' / sample['id']
         if not (directory / sample['file']).is_file():
             continue
-        number = sample['id'][-1]
-        question = (directory / f'question{number}.txt').read_text(encoding='utf-8').strip()
-        reference = directory / f'answer{number}.txt'
+        if sample.get('pathmmu'):
+            contents = pathmmu_example()
+            if contents is None:
+                continue
+            question, reference = contents
+        else:
+            number = sample['id'][-1]
+            question = (directory / f'question{number}.txt').read_text(encoding='utf-8').strip()
+            ref_path = directory / f'answer{number}.txt'
+            reference = ref_path.read_text(encoding='utf-8').strip() if ref_path.exists() else None
         rows.append({**sample, 'url': f"/api/examples/{sample['id']}/image", 'question': question,
-                     'reference': reference.read_text(encoding='utf-8').strip() if reference.exists() else None,
+                     'reference': reference,
                      'reference_source': sample.get('reference_source', '本地已有参考文本，未经独立专家复核；不是模型预测')})
     return jsonify(success=True, examples=rows)
 
@@ -120,7 +141,7 @@ def prepare_analysis(data):
         raise ValueError('问题不能为空，且不能超过 4000 字符。')
     mode = data.get('mode', 'demo')
     variant = data.get('variant', 'full')
-    if mode not in {'demo', 'model'} or variant not in {'direct', 'no_checker', 'full'}:
+    if mode not in {'demo', 'model'} or variant not in {'direct', 'no_checker', 'full', 'order_mean'}:
         raise ValueError('不支持的运行模式或实验配置。')
     region = data.get('region')
     original_size = image.size

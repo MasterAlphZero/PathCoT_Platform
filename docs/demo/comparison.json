@@ -1,0 +1,16 @@
+{
+  "sample": "PathCLS/test_tiny/No.100",
+  "direct": "A",
+  "pathcot": "D",
+  "reference": "D",
+  "quantization": "4bit",
+  "model": "models/llava-1.5-7b-hf",
+  "direct_calls": 1,
+  "pathcot_calls": 5,
+  "stages": [
+    "direct",
+    "experts",
+    "summary",
+    "checker"
+  ]
+}

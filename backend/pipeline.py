@@ -13,7 +13,7 @@ import uuid
 from PIL import ImageStat
 import requests
 
-from backend.choice_review import CHOICE_LINE
+from backend.choice_review import CHOICE_LINE, split_choices
 
 PROMPTS = runpy.run_path(str(Path(__file__).resolve().parents[1] / 'method' / 'PathCoT_prompt.py'))
 EXPERTS = ('Cellular Expert', 'Tissue Expert', 'Organ Expert', 'Biomarker Expert')
@@ -119,11 +119,13 @@ class Pipeline:
             if on_event:
                 on_event('stage', item)
             return text
-        def ask(prompt, system='', *, step=None):
+        def progress():
             nonlocal calls
             calls += 1
             if on_event:
                 on_event('progress', {'call': calls, 'text': '正在调用视觉语言模型'})
+        def ask(prompt, system='', *, step=None):
+            progress()
             return self.generate(image, prompt, system, max_tokens=limits.get(step))
 
         context = '\n'.join(f"{row['role']}: {row['content']}" for row in (history or [])[-6:])
@@ -149,6 +151,31 @@ class Pipeline:
         elif variant == 'direct':
             answer = ask(answer_query, 'Answer the question directly based on the image.', step='direct')
             stage('direct', '直接问答', answer)
+        elif variant == 'order_mean':
+            if not is_multiple_choice:
+                raise ValueError('换序复核需要逐行标注的选择题。')
+            if history:
+                raise ValueError('换序复核按单题评测，请先清空对话再提交。')
+            from backend.expert_review import review
+
+            # Use the same protocol as the standalone order_mean evaluator.
+            progress()
+            direct = stage('direct', '独立直接回答', self.generate(
+                image, answer_query, 'Answer the question directly based on the image.',
+                max_tokens=FAST_ANSWER_LIMIT))
+            result = review(self, image, question, FAST_ANSWER_LIMIT, 'order_mean',
+                            direct_answer=direct, on_stage=stage, on_call=progress)
+            selected = result['prediction']
+            margins = result['review_log_odds']
+            if margins:
+                details = '两种候选顺序的对数分数差：' + '、'.join(f'{margin:+.3f}' for margin in margins)
+                details += f'。平均差 {sum(margins)/len(margins):+.3f}。'
+            else:
+                details = '无需换序比较。'
+            stage('checker', '换序复核', details +
+                  ('采纳专家候选。' if result['override'] else '沿用直接回答。'))
+            _, labels, options = split_choices(question)
+            answer = f'{selected}) {options[labels.index(selected)]}' if selected else direct
         else:
             caption_prompt = evidence_query + '\nDescribe visible image evidence relevant to the question.'
             if limits:

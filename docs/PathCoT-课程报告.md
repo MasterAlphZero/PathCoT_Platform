@@ -4,7 +4,7 @@
 
 ## 摘 要
 
-病理视觉问答要求模型区分切片中可见的形态与证据不足的推断。本项目基于 LLaVA-1.5-7B 实现 PathCoT，依次执行图像描述、任务规划、角色观察、证据汇总和答案复核，并提供支持局部选区与分阶段输出的网页。采用 PathMMU 的 Tiny Test 和 Test，按 RTX 3090 与 RTX 3060 分列结果。RTX 3060 使用原提示词和未量化 FP16，在已完成的 Tiny Test PubMed 子集上得到 43.77% 的准确率；其余未完成项留空。交互示例采用 PathOPEN 中的真实 H&E 切片和原始视觉问答题。
+病理视觉问答要求模型区分切片中可见的形态与证据不足的推断。本项目基于 LLaVA-1.5-7B 实现 PathCoT，依次执行图像描述、任务规划、角色观察、证据汇总和答案复核，并提供支持局部选区与分阶段输出的网页。采用 PathMMU 的 Tiny Test 和 Test，按 RTX 3090 与 RTX 3060 分列结果。RTX 3060 使用原提示词和未量化 FP16，在已完成的 Tiny Test PubMed 子集上得到 43.77% 的准确率；其余未完成项留空。交互示例采用 PathMMU 中的真实病理切片和原始视觉问答题。
 
 关键词：病理视觉问答、LLaVA、PathCoT、证据复核、PathMMU
 
@@ -26,7 +26,7 @@
 
 ### 2.1 当前本地数据
 
-公开示例取自 PathOPEN [10]：case 2 的淋巴结 H&E 原图（标注放大倍数 200×）及开放式问答第 1 问。原问题询问图中占主导的细胞类型，界面提供中文译文和数据集参考答案。该样本只展示交互，不纳入 PathMMU 计分。
+本机运行采用 PathMMU [5,9] 的 PathCLS / Tiny Test / No.100 原题，公开演示不转载数据集题目或标注原文。切片单独取自 SkinCancer 的开放存档，并按 CC BY 4.0 署名 [10]。此处仅展示单题的模型输出，不计作额外评测样本。
 
 读取授权发布的 data.json，按 img 字段定位图像，按标注顺序拼接题干与选项。Atlas 与 PathCLS 的缺图以 source_img 作来源映射，补图后仅校验存在性和图像可读取性，保留原始划分、选项和标签。正式运行前检查选项标签顺序、答案是否合法、图像路径是否位于 images/，避免误把缺失样本当成模型失误。
 
@@ -152,15 +152,29 @@ RTX 3090 的阶段和专家消融以同一设备上的完整 PathCoT 作参照 [
 
 ## 七、交互展示与复现
 
-网页左侧浏览图像和局部选区，右侧输入问题与查看阶段结果。公开录像使用 PathOPEN 原始 H&E 切片，演示载入示例和参考答案、缩放、框选、提交原题、展开阶段、导出记录，以及切换直接问答。演示模式的提示只用于展示界面流程；示例库里的参考回答来自数据集，不是模型输出。
+选择 PathMMU 的 PathCLS / Tiny Test / No.100 展示直接回答和换序复核。两轮使用同一张 395×395 像素的 SkinCancer 原始切片 [10]、同一个英语题干和全部 16 个选项。模型均为本机 LLaVA-1.5-7B（4 位量化），关闭采样；两路候选回答最多生成 64 token。标准答案仅在推理结束后打开核对。依数据申请条款，公开界面图和录像已遮去原题、选项及可能复述题目的分析文本，保留两次实测选项号与复核分数。
 
-![PathOPEN 淋巴结 H&E 切片](demo/pathcot-demo-screen.png)
+直接回答调用 1 次模型，选 A；PathCoT 调用 5 次，最终选 D（Non-tumor epidermis），与数据集的参考答案 D 一致。该例用于呈现一次可检查的改判；样本是从答错后纠正的记录中选出的，不代表普遍改进。完整基准结果另见表 2。
 
-*图 2 真实淋巴结 H&E 切片：PathOPEN [10]，case 2，CC BY 4.0。*
+![图 2　同一 PathMMU 样本：直接回答选 A（错误）](demo/direct-result.png)
 
-[操作录像](demo/pathcot-demo.webm) · [样本署名与许可](../examples/VQA0/SOURCE.md) · [安装与运行命令](../README.md#demo)
+*图 2　同一 PathMMU 样本：直接回答选 A（错误）*
 
-图 2 以 PathOPEN case 2 的 1,936×1,216 像素原图为例。拖动框选后，界面显示原图坐标，服务端按该坐标裁剪。本轮选区为 (645, 356) 到 (1269, 830)，导出的输入尺寸为 624×474 像素。展开阶段卡片可核对输入区域，导出记录保留问题、选区和阶段文字，方便区分为同一图片提出的全图问题与局部问题。
+![图 3　换序复核结束后的工作台：最终选 D（正确）](demo/pathcot-result.png)
+
+*图 3　换序复核结束后的工作台：最终选 D（正确）*
+
+![图 4　展开分析记录：专家观察、候选和换序复核](demo/review-stages.png)
+
+*图 4　展开分析记录：专家观察、候选和换序复核*
+
+![图 5　分析记录：独立保留直接回答与换序复核](demo/analysis-history.png)
+
+*图 5　分析记录：独立保留直接回答与换序复核*
+
+两种候选顺序的对数分数差：-0.437、+3.109。平均差 +1.336。采纳专家候选。 两轮分析均可在历史列表打开或导出 JSON，记录含原问题、回答及分析阶段；历史列表不会保存原始图像。
+
+[操作录像](demo/pathcot-demo.webm) · [样本署名与许可](../examples/VQA4/SOURCE.md) · [安装与运行命令](../README.md#demo)
 
 ### 7.1 离线复测
 
@@ -180,7 +194,7 @@ conda run -n yrc_LLM python -m scripts.evaluate_original_pathmmu data --split te
 
 ## 八、结论
 
-实现保留了 PathCoT 的专家分解与复核能力，并把原图和局部区域接到同一模型入口。RTX 3060 已完成 Tiny Test 的 PubMed 子集，其余项待全量评测结束后填写。PathOPEN 示例验证了从样本加载到保存分析记录的交互链路。
+实现保留了 PathCoT 的专家分解与复核能力，并把原图和局部区域接到同一模型入口。RTX 3060 已完成 Tiny Test 的 PubMed 子集，其余项待全量评测结束后填写。PathMMU 单题示例验证了从载入原题到保存两轮真实模型结果的流程：直接选 A，换序复核选 D。
 
 ## 参考资料
 
@@ -202,4 +216,4 @@ conda run -n yrc_LLM python -m scripts.evaluate_original_pathmmu data --split te
 
 [9] PathMMU 官方数据与补图说明.
 
-[10] Naeem A, Xu Z, Huang G, et al. PathOPEN: A pathologist-curated histopathology dataset for visual question answering. 2026. arXiv:2611.27469；数据 DOI: 10.5281/zenodo.24358341，CC BY 4.0。
+[10] Kriegsmann K, Lobers F, Zgorzelski C, et al. Deep learning for the detection of anatomical tissue structures and neoplasms of the skin on scanned histopathological tissue sections [dataset]. heiDATA V1, 2022. DOI: 10.11588/data/7QCR8S. CC BY 4.0.

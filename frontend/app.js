@@ -119,7 +119,7 @@ $('variant').onchange = () => {
   $('thinkingToggle').classList.toggle('active', state.thinking);
   $('thinkingToggle').setAttribute('aria-pressed', String(state.thinking));
   $('thinkingHint').textContent = state.thinking
-    ? '先展示分析过程，再给出回答'
+    ? ($('variant').value === 'order_mean' ? '只评估当前选择题，不使用历史对话' : '先展示分析过程，再给出回答')
     : '直接根据图像回答';
   state.conversation = [];
 };
@@ -486,7 +486,7 @@ async function analyze() {
         mode,
         variant,
         region: state.region,
-        history: state.conversation.slice(-6)
+        history: variant === 'order_mean' ? [] : state.conversation.slice(-6)
       },
       (event, data) => {
         if (event === 'progress') {
@@ -551,11 +551,12 @@ function renderHistory() {
   state.history.forEach((r) => {
     const row = el('article', undefined, 'history-row'),
       info = el('div');
+    const flow = { direct: '直接回答', full: '完整 PathCoT', no_checker: '不使用复核', order_mean: '换序复核' };
     info.append(
       el('h3', r.question.length > 65 ? r.question.slice(0, 65) + '…' : r.question),
       el(
         'p',
-        `${new Date(r.created_at).toLocaleString('zh-CN')} · ${r.mode === 'demo' ? '演示模式' : 'LLaVA 推理'} · ${r.file_name || '图像'}`
+        `${new Date(r.created_at).toLocaleString('zh-CN')} · ${r.mode === 'demo' ? '演示模式' : (flow[r.variant] || 'LLaVA 推理')} · ${r.file_name || '图像'}`
       )
     );
     const button = el('button', '查看对话', 'button secondary');
