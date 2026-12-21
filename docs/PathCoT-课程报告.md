@@ -4,7 +4,7 @@
 
 ## 摘 要
 
-病理视觉问答要求模型区分切片中可见的形态与证据不足的推断。本项目基于 LLaVA-1.5-7B 实现 PathCoT，依次执行图像描述、任务规划、角色观察、证据汇总和答案复核，并提供支持局部选区与分阶段输出的网页。采用 PathMMU 的 Tiny Test 和 Test，按 RTX 3090 与 RTX 3060 分列结果。RTX 3060 使用原提示词和未量化 FP16，在已完成的 Tiny Test PubMed 子集上得到 43.77% 的准确率；其余未完成项留空。交互示例采用 PathMMU 中的真实病理切片和原始视觉问答题。
+病理视觉问答要求模型区分切片中可见的形态与证据不足的推断。本项目基于 LLaVA-1.5-7B 实现 PathCoT，依次执行图像描述、任务规划、角色观察、证据汇总和答案复核，并提供支持局部选区与分阶段输出的网页。本机在 RTX 3060（12 GB）上使用原提示词和未量化 FP16，完成 PathMMU Tiny Test 全部 921 题。输入完整选项后，直接回答达到 34.74%，本项目 PathCoT 复核后达到 36.26%，高 1.52 个百分点。交互示例采用 PathMMU 中的真实病理切片和原始视觉问答题。
 
 关键词：病理视觉问答、LLaVA、PathCoT、证据复核、PathMMU
 
@@ -104,29 +104,39 @@ y_final = Extract(M(I, P_check(q, y_agg, y_dir)))
 
 ### 5.1 设备与实验设置
 
-两台设备使用 LLaVA，在 PathMMU 官方划分上按选项准确率汇总。RTX 3060（12 GB）运行原提示词与未量化 FP16；每阶段采用贪心解码、最多生成 1,000 token，部分权重由系统内存分担。正式评估逐题保存，在每个子集完成后才填写其准确率。
+PathMMU 官方划分采用选项准确率。本机在 RTX 3060（12 GB）上使用未量化 FP16 的 LLaVA 和原提示词运行 Tiny Test。每阶段采用贪心解码，最多生成 1,000 token，部分权重由系统内存分担。PathCoT 的原始对照实验在 RTX 3090（24 GB）上运行，覆盖 Tiny Test 和 Test。
 
 *表 2 不同设备下 PathCoT 的选项准确率。*
 
-| 子集 | RTX 3090 [8]<br>Tiny Test | RTX 3090 [8]<br>Test | RTX 3060<br>Tiny Test | RTX 3060<br>Test |
-| --- | ---: | ---: | ---: | ---: |
-| PubMed | 45.55% | 40.90% | 43.77% | - |
-| EduContent | 39.22% | 40.17% | - | - |
-| Atlas | 42.79% | 42.43% | - | - |
-| PathCLS | 24.86% | 23.44% | - | - |
-| 总体 | 39.20% | 36.75% | - | - |
+| 子集 | RTX 3090<br>24 GB<br>Tiny Test | RTX 3090<br>24 GB<br>Test | RTX 3060<br>12 GB<br>Tiny Test |
+| --- | ---: | ---: | ---: |
+| PubMed | 45.55% | 40.90% | 43.77% |
+| EduContent | 39.22% | 40.17% | 33.73% |
+| Atlas | 42.79% | 42.43% | 41.35% |
+| PathCLS | 24.86% | 23.44% | 22.03% |
+| 总体 | 39.20% | 36.75% | 36.26% |
 
-### 5.2 指标及结果边界
+### 5.2 RTX 3060 上的直接回答与 PathCoT
 
-截至 2026-12-04 20:02（北京时间）。“-”表示该子集或全量划分尚未完成。本机 PubMed 子集共 281 题，复核后答对 123 题。两套设置的提示词封装、软件运行条件和显存放置可能不同，结果表不用于单独估计显卡造成的影响。
+两种方法在同一台 RTX 3060（12 GB）上评估 PathMMU Tiny Test 的同一批 921 题。两轮使用相同的原图、题干、完整选项和未量化 FP16 LLaVA-1.5-7B。直接回答每题只生成一次。本项目 PathCoT 先汇总专家证据，再复核答案。两轮都按明确的选项字母计分。
 
-RTX 3060 的复现入口保留原直接回答调用。它只传题干，输出常为自由文本，因此不据此计算与选择题复核结果的公平差值。若要比较两种方法，应让两组读取同一图像和选项，并按图像聚组做配对检验。
+*表 3 同一 RTX 3060 上的 FP16 直接回答与本项目 PathCoT。括号内为答对题数／题目总数。*
+
+| 子集 | 直接回答 | 本项目 PathCoT | 提升（百分点） |
+| --- | ---: | ---: | ---: |
+| PubMed | 42.70%（120/281） | 43.77%（123/281） | +1.07 |
+| EduContent | 32.94%（84/255） | 33.73%（86/255） | +0.78 |
+| Atlas | 37.98%（79/208） | 41.35%（86/208） | +3.37 |
+| PathCLS | 20.90%（37/177） | 22.03%（39/177） | +1.13 |
+| **总体** | **34.74%（320/921）** | **36.26%（334/921）** | **+1.52** |
+
+直接回答答对 320 题，PathCoT 复核后答对 334 题，净增 14 题（1.52 个百分点）。逐题比较中，PathCoT 将 94 道直答错题改对，另有 80 道直答正确的题在 PathCoT 中答错。PathCoT 在复核前的专家汇总阶段答对 319 题（34.64%）。
 
 ## 六、模块消融
 
-RTX 3090 的阶段和专家消融以同一设备上的完整 PathCoT 作参照 [8]。阶段消融每次改变一个组件，专家消融每次去掉一个角色；所得差值反映该项移除后的变化，不能把不同组件的差值相加。RTX 3060 未完成独立的消融评测。
+阶段和专家消融在 RTX 3090（24 GB）上运行，以同一设备上的完整 PathCoT 为参照。阶段消融每次改变一个组件，专家消融每次去掉一个角色。所得差值反映单次改动的影响。
 
-*表 3 RTX 3090 阶段消融。准确率（%），Tiny Test / Test。*
+*表 4 RTX 3090 阶段消融。准确率（%），Tiny Test / Test。*
 
 | 方法 | PubMed | EduContent | Atlas | PathCLS | Overall |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -138,7 +148,7 @@ RTX 3090 的阶段和专家消融以同一设备上的完整 PathCoT 作参照 [
 
 完整 PathCoT 在 Tiny Test / Test 上比去掉专家分析的变体高 3.70 / 2.55 个百分点，比去掉答案复核的变体高 2.39 / 1.61 个百分点。使用面向问题的图像描述后，总体准确率比通用描述高 1.20 / 0.77 个百分点。
 
-*表 4 RTX 3090 专家消融。准确率（%），Tiny Test / Test。*
+*表 5 RTX 3090 专家消融。准确率（%），Tiny Test / Test。*
 
 | 方法 | PubMed | EduContent | Atlas | PathCLS | Overall |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -152,9 +162,67 @@ RTX 3090 的阶段和专家消融以同一设备上的完整 PathCoT 作参照 [
 
 ## 七、交互展示与复现
 
+### 7.1 环境、模型和数据准备
+
+在 Windows PowerShell 中获取项目并建立 Python 3.11 环境。以下命令适用于 CUDA 12.4。如果已有项目和同名环境，可以从安装依赖开始。
+
+```powershell
+git clone https://github.com/MasterAlphZero/PathCoT_Platform.git
+cd PathCoT_Platform
+conda create -n yrc_LLM python=3.11 -y
+conda install -n yrc_LLM pytorch=2.5.1 torchvision=0.20.1 `
+  pytorch-cuda=12.4 -c pytorch -c nvidia -y
+conda run -n yrc_LLM python -m pip install -r requirements.txt `
+  accelerate==1.5.2 huggingface-hub==0.36.2 bitsandbytes==0.50.2
+conda run -n yrc_LLM python -c `
+  "import torch; print(torch.__version__, torch.cuda.is_available())"
+```
+
+确认 CUDA 检查返回 True 后，从项目根目录下载固定版本的 LLaVA 权重。网页与离线评估使用这份权重。
+
+```powershell
+$weights = 'b234b804b114d9e37bb655e11cbbb5f5e971b7a9'
+conda run -n yrc_LLM hf download llava-hf/llava-1.5-7b-hf `
+  --revision $weights --local-dir models/llava-1.5-7b-hf
+Set-Content models/llava-1.5-7b-hf/revision.txt $weights -Encoding ascii
+```
+
+复现 FP16 表格时，另行下载报告使用的处理器版本。按仓库的 data/DATASET.md 获取授权数据、补齐图像，将标注和图像放在 data/data.json 与 data/images/，再校验 Tiny Test。
+
+```powershell
+$processor = 'a272c74b2481d8aff3aa6fc2c4bf891fe57334fb'
+conda run -n yrc_LLM hf download llava-hf/llava-1.5-7b-hf `
+  --revision $processor --include "*config.json" "*tokens*.json" `
+  "tokenizer.json" "tokenizer.model" "chat_template.json" `
+  --local-dir models/llava-original-processor-a272c74
+Set-Content models/llava-original-processor-a272c74/revision.txt `
+  $processor -Encoding ascii
+conda run -n yrc_LLM python -m scripts.evaluate_pathmmu data `
+  --split test_tiny --check-only
+```
+
+### 7.2 工作台与真实模型回答
+
 选择 PathMMU 的 PathCLS / Tiny Test / No.100 展示直接回答和换序复核。两轮使用同一张 395×395 像素的 SkinCancer 原始切片 [10]、同一个英语题干和全部 16 个选项。模型均为本机 LLaVA-1.5-7B（4 位量化），关闭采样；两路候选回答最多生成 64 token。标准答案仅在推理结束后打开核对。依数据申请条款，公开界面图和录像已遮去原题、选项及可能复述题目的分析文本，保留两次实测选项号与复核分数。
 
-直接回答调用 1 次模型，选 A；PathCoT 调用 5 次，最终选 D（Non-tumor epidermis），与数据集的参考答案 D 一致。该例用于呈现一次可检查的改判；样本是从答错后纠正的记录中选出的，不代表普遍改进。完整基准结果另见表 2。
+打开两个 PowerShell 窗口并进入项目根目录。准备好 yrc_LLM 环境和本地 LLaVA 权重后，在第一个窗口启动模型服务。
+
+```powershell
+conda run -n yrc_LLM --no-capture-output python -m scripts.cached_model_server `
+  --model models/llava-1.5-7b-hf --quantization 4bit --port 8001
+```
+
+健康检查返回 ready: true 后，保持窗口 1 运行，在第二个窗口启动网页。
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8001/health
+$env:PATHCOT_MODEL_URL = 'http://127.0.0.1:8001'
+conda run -n yrc_LLM --no-capture-output python app_server.py
+```
+
+在浏览器打开 `http://127.0.0.1:5000/`，选择「LLaVA 真实推理」。上传图片或加载示例，输入问题并发送。关闭思考模式时直接回答。开启思考模式后选择「完整 PathCoT」，可查看分阶段结果。下文的录像示例使用「换序复核（选择题）」，两轮使用相同图像、题干、选项及答复上限。复现录像时，在窗口 2 启动网页前设置 `$env:PATHCOT_FAST_EVAL = '1'`。
+
+直接回答调用 1 次模型，选 A；PathCoT 调用 5 次，最终选 D（Non-tumor epidermis），与数据集的参考答案 D 一致。该例用于呈现一次可检查的改判；样本是从答错后纠正的记录中选出的，不代表普遍改进。全量 FP16 对比结果见表 3。
 
 ![图 2　同一 PathMMU 样本：直接回答选 A（错误）](demo/direct-result.png)
 
@@ -174,27 +242,37 @@ RTX 3090 的阶段和专家消融以同一设备上的完整 PathCoT 作参照 [
 
 两种候选顺序的对数分数差：-0.437、+3.109。平均差 +1.336。采纳专家候选。 两轮分析均可在历史列表打开或导出 JSON，记录含原问题、回答及分析阶段；历史列表不会保存原始图像。
 
-[操作录像](demo/pathcot-demo.webm) · [样本署名与许可](../examples/VQA4/SOURCE.md) · [安装与运行命令](../README.md#demo)
+[操作录像](demo/pathcot-demo.webm) · [样本署名与许可](../examples/VQA4/SOURCE.md) · [安装与运行命令](../README.md#本地真实推理)
 
-### 7.1 离线复测
+### 7.3 Tiny Test FP16 离线复现
 
-两种离线评测都无需启动网页。缓存版先启用 18001 端口的 4 位模型，再运行换序复核；FP16 原提示词版由评估器直接加载完整权重，12 GB 显卡使用系统内存分担权重。先用 --check-only 检查数据，使用同一输出目录和参数续跑。
+按 7.1 节准备权重、处理器和数据后，在项目根目录依次执行两条命令。评估器直接加载本地 FP16 权重。先关闭网页的 4 位模型服务，释放显存。RTX 3060 使用 10 GiB 显存预算，逐题保存，可用同一输出目录续跑。
+
+**直接回答**
 
 ```powershell
-conda run -n yrc_LLM python -m scripts.evaluate_pathmmu data --split test_tiny --check-only
-conda run -n yrc_LLM python -m scripts.cached_model_server --model models/llava-1.5-7b-hf --quantization 4bit --port 18001
-conda run -n yrc_LLM python -m scripts.evaluate_pathmmu data --split test_tiny --fast --review order_mean --output output/pathmmu/order_mean_test_tiny
-
-conda run -n yrc_LLM python -m scripts.evaluate_original_pathmmu data --split test_tiny --gpu-memory 10GiB --output output/pathmmu/original_fp16_tiny
+conda run -n yrc_LLM --no-capture-output python -u `
+  -m scripts.evaluate_fp16_direct_pathmmu data --split test_tiny `
+  --gpu-memory 10GiB --output output/pathmmu/reproduce_direct_fp16_tiny
 ```
 
-### 7.2 局限
+**本项目 PathCoT**
 
-本机全量评测尚未完成，不能用 PubMed 单个子集推断 Tiny Test 的整体准确率。原提示词的自由文本直接回答不能与选项打分直接对比。后续应先统一模型看到的图像与选项，在同一批题上逐次单独考察专家证据或复核，再报告配对准确率差。
+```powershell
+conda run -n yrc_LLM --no-capture-output python -u `
+  -m scripts.evaluate_original_pathmmu data --split test_tiny `
+  --gpu-memory 10GiB --output output/pathmmu/reproduce_pathcot_fp16_tiny
+```
+
+打开对应输出目录的 summary.json。直接回答的总体准确率读取 scores.Overall.direct_accuracy_pct，PathCoT 读取 scores.Overall.accuracy_pct。逐题结果保存在 predictions.jsonl。
+
+### 7.4 局限
+
+本机实验覆盖 Tiny Test 的全部 921 题。对比推理方法时，应使用相同的图像、题干和选项，并固定模型精度及生成上限，以区分专家证据和答案复核的作用。
 
 ## 八、结论
 
-实现保留了 PathCoT 的专家分解与复核能力，并把原图和局部区域接到同一模型入口。RTX 3060 已完成 Tiny Test 的 PubMed 子集，其余项待全量评测结束后填写。PathMMU 单题示例验证了从载入原题到保存两轮真实模型结果的流程：直接选 A，换序复核选 D。
+实现保留了 PathCoT 的专家分解与复核能力，并把原图和局部区域接到同一模型入口。在 RTX 3060（12 GB）上，FP16 PathCoT 在全量 Tiny Test 上达到 36.26%，比输入完整选项的直接回答高 1.52 个百分点。PathMMU 单题示例验证了从载入原题到保存两轮真实模型结果的流程：直接选 A，换序复核选 D。
 
 ## 参考资料
 
